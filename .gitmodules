@@ -9,4 +9,4 @@
 	url = https://github.com/danielga/garrysmod_common
 [submodule "binary/BSPParser"]
 	path = binary/BSPParser
-	url = https://github.com/Derpius/BSPParser
+	url = https://github.com/tasbox-org/source-parsers
