@@ -55,7 +55,7 @@ local function gw2_error(text)
 	)
 end
 
-local toload = (BRANCH == "x86-64" or BRANCH == "chromium") and "gwater2" or "gwater2_main" -- carrying
+local toload = "gwater2_main" -- carrying
 if !util.IsBinaryModuleInstalled(toload) then
 	gw2_error(string.format(
 		"===========================================================\n\n" ..
@@ -260,42 +260,14 @@ gwater2 = {
 	end
 }
 
-local function format_int(i)
-	return tostring(i):reverse():gsub("%d%d%d", "%1,"):reverse():gsub("^,", "")
-end
-
-local show_time, hide_time, last = nil, CurTime() - 1, 0
-hook.Add("HUDPaint", "gwater2_status", function()
-	local frac
-	if gwater2.solver:GetActiveParticles() <= 0 then
-		show_time = nil
-		hide_time = hide_time or CurTime()
-		frac = 1-math.ease.InCirc(math.min(1, CurTime()-hide_time))
-	else
-		show_time = show_time or CurTime()
-		hide_time = nil
-		frac = math.ease.OutCirc(math.min(1, CurTime()-show_time))
-	end
-	if gwater2.solver:GetActiveParticles() <= 0 and frac >= 1 then return end
-	local text = format_int(gwater2.solver:GetActiveParticles()) .. " / " .. format_int(gwater2.solver:GetMaxParticles())
-	draw.DrawText(text, "CloseCaption_Normal", ScrW()/2+2, 18-18*(1-frac), Color(0, 0, 0, 255*frac), TEXT_ALIGN_CENTER)
-	draw.DrawText(text, "CloseCaption_Normal", ScrW()/2, 16-18*(1-frac), ColorAlpha(color_white, 255*frac), TEXT_ALIGN_CENTER)
-
-	last = math.Approach(last, gwater2.solver:GetActiveParticles(), FrameTime()*100000)
-	local part_frac = last / gwater2.solver:GetMaxParticles()
-	local w,_ = surface.GetTextSize(
-		format_int(gwater2.solver:GetMaxParticles()).." / "..format_int(gwater2.solver:GetMaxParticles()))
-	draw.RoundedBox(8, ScrW()/2-w/2, 8-18*(1-frac), part_frac*w, 8, Color(255, 255, 255, 255*frac))
-end)
-
 -- setup external default values
 gwater2.parameters.color = Color(209, 237, 255, 25)
 gwater2.parameters.color_value_multiplier = 1
 
 -- water interaction specific (disabled for now)
---gwater2.parameters.force_multiplier = 0.01
---gwater2.parameters.force_buoyancy = 0
---gwater2.parameters.force_dampening = 0
+gwater2.parameters.force_multiplier = 0.01
+gwater2.parameters.force_buoyancy = 0
+gwater2.parameters.force_dampening = 0
 
 gwater2.parameters.player_interaction = true
 gwater2.parameters.swimspeed = 2
@@ -405,7 +377,9 @@ local function gwater_tick2()
 			end)
 		end
 
-		--gwater2.solver:ApplyContacts(limit_fps * gwater2.parameters.force_multiplier, 3, gwater2.parameters.force_buoyancy, gwater2.parameters.force_dampening)
+		if lp:IsListenServerHost() then
+			gwater2.solver:ApplyContacts(limit_fps * gwater2.parameters.force_multiplier, 3, gwater2.parameters.force_buoyancy, gwater2.parameters.force_dampening)
+		end
 		gwater2.solver:IterateColliders(gwater2.update_colliders)
 
 		if no_lerp then

@@ -125,7 +125,7 @@ local visuals = {
 		end,
 		func=function(col)
 			local finalpass = Material("gwater2/finalpass")
-			finalpass:SetVector4D("$color2", 
+			finalpass:SetVector4D("$color2",
 				col.r * gwater2.parameters.color_value_multiplier,
 				col.g * gwater2.parameters.color_value_multiplier,
 				col.b * gwater2.parameters.color_value_multiplier,
@@ -145,10 +145,10 @@ local visuals = {
 		func=function(val)
 			local col = gwater2.parameters.color
 			local finalpass = Material("gwater2/finalpass")
-			finalpass:SetVector4D("$color2", 
-				col.r * val, 
-				col.g * val, 
-				col.b * val, 
+			finalpass:SetVector4D("$color2",
+				col.r * val,
+				col.g * val,
+				col.b * val,
 				col.a
 			)
 			return true
@@ -255,7 +255,7 @@ local performance = {
 					confirm:SetSize(20, 20)
 					confirm:SetImage("icon16/accept.png")
 					confirm.Paint = nil
-					function confirm:DoClick() 
+					function confirm:DoClick()
 						gwater2.solver:Destroy()
 						gwater2.solver = FlexSolver(slider:GetValue())
 						for name, value in pairs(gwater2.parameters) do
@@ -271,7 +271,7 @@ local performance = {
 					deny:SetSize(20, 20)
 					deny:SetImage("icon16/cross.png")
 					deny.Paint = nil
-					function deny:DoClick() 
+					function deny:DoClick()
 						frame:Close()
 						_util.emit_sound("select_deny")
 					end
@@ -300,7 +300,7 @@ local performance = {
 				label.fancycolor_hovered = Color(255, 200, 127)
 				label:SetColor(label.fancycolor)
 			end
-		},	
+		},
 		["005-Player Collision"] = {
 			type="check",
 			nosync=true,
@@ -417,17 +417,15 @@ local performance = {
 	}
 }
 local interaction = {
-	-- enable if I decide to patch reaction forces
-	--[[
 	["001-Reaction Force Parameters"] = {
 		["001-Reaction Forces"] = {
 			type="check",
-			func = function(val) 
+			func = function(val)
 				gwater2.solver:SetParameter("reaction_forces", val and 1 or 0)
-				return true 
+				return true
 			end,
-			setup=function(check) 
-				check:SetChecked(gwater2.solver:GetParameter("reaction_forces") != 0) 
+			setup=function(check)
+				check:SetChecked(gwater2.solver:GetParameter("reaction_forces") != 0)
 			end
 		},
 		["002-Force Multiplier"] = {
@@ -454,7 +452,7 @@ local interaction = {
 			func = function(val) return true end,
 			setup = function(scratch) scratch:SetValue(gwater2.parameters.force_dampening) end
 		}
-	},]]
+	},
 	["002-Water Interactions"] = {
 		["001-Player Interaction"] = {
 			type="check",
