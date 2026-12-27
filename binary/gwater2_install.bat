@@ -45,7 +45,7 @@ goto prompt
 :install
 pushd %gmod_dir%
 echo Downloading gwater2...
-powershell -command [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest 'https://github.com/meetric1/gwater2/releases/download/v1.0/gwater2_1.0.zip' -Out gwater2.zip
+powershell -command [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest 'https://github.com/meetric1/gwater2/releases/download/v1.1/gwater2_1.1.zip' -Out gwater2.zip
 
 if not exist gwater2.zip (
 	echo Download failed, Invalid Link
@@ -72,6 +72,7 @@ echo Uninstalling...
 del ".\garrysmod\lua\bin\gmcl_gwater2_win32.dll"
 del ".\garrysmod\lua\bin\gmcl_gwater2_win64.dll"
 del ".\garrysmod\lua\bin\gmcl_gwater2_main_win32.dll"
+del ".\garrysmod\lua\bin\gmcl_gwater2_main_win64.dll"
 rmdir ".\garrysmod\addons\gwater2" /s /q
 del ".\garrysmod\shaders\fxc\GWaterFinalpass_ps30.vcs"
 del ".\garrysmod\shaders\fxc\GWaterFinalpass_vs30.vcs"
