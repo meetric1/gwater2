@@ -67,16 +67,13 @@ If this is all gibberish to you, essentially any graphics card manufactured late
 ❌ = Not supported\
 ❔ = Untested
 
-| OS | GMod Branch | GPU | Supported |
-| --- | --- | --- | --- |
-| Windows | Main (32 bit) | Any | ✅ |
-| Windows | Main (64 bit) | Any | ✅ |
-| Windows | x86-64 | Any | ❌ |
-| Linux   | Main | Any | ❔ |
-| Linux   | x86-64 | Nvidia | ⚠️ |
-| Linux   | x86-64 | AMD    | ⚠️ |
-| Linux   | x86-64 | Intel  | ⚠️ |
-| MacOS   | Any | Mac    | ❌ |
+| OS | GMod Branch | Supported |
+| --- | --- | --- |
+| Windows | Main | ✅ |
+| Windows | x86-64 | ❌ |
+| Linux   | Main | ⚠️ |
+| Linux   | x86-64 | ❌ |
+| MacOS   | Any | ❌ |
 
 # Installation
 
