@@ -55,7 +55,7 @@ local function gw2_error(text)
 	)
 end
 
-local toload = "gwater2_main" -- carrying
+local toload = (BRANCH == "x86-64" or BRANCH == "chromium") and "gwater2" or "gwater2_main" -- carrying
 if !util.IsBinaryModuleInstalled(toload) then
 	gw2_error(string.format(
 		"===========================================================\n\n" ..
