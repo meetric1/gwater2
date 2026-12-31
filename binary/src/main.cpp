@@ -1093,6 +1093,7 @@ GMOD_MODULE_OPEN() {
 
 	Msg("[GWater2]: Loading FleX instance\n");
 	NvFlexInitDesc desc = NvFlexInitDesc();
+	desc.enableExtensions = true;
 	desc.computeType = eNvFlexD3D11;
 
 #ifdef _LINUX
