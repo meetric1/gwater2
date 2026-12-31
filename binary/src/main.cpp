@@ -1115,6 +1115,15 @@ GMOD_MODULE_OPEN() {
 	if (FLEX_LIBRARY == nullptr)
 		LUA->ThrowError("[GWater2 Internal Error]: Nvidia FleX Failed to load! (Does your GPU meet the minimum requirements to run FleX?)");
 
+	// FleX only initializes its AMD (AGS) context when 'enableExtensions' is true, but NvFlexShutdown always frees it on AMD GPUs.
+	// With extensions disabled the pointer is garbage, which crashes the game on disconnect. AGS safely ignores a null context.
+	// (offsets are for the FleX 1.2 release DLLs shipped with GWater2)
+#if defined(_WIN64)
+	if (!desc.enableExtensions) *(void**)((char*)FLEX_LIBRARY + 0x390) = nullptr;
+#elif defined(_WIN32)
+	if (!desc.enableExtensions) *(void**)((char*)FLEX_LIBRARY + 0x278) = nullptr;
+#endif
+
 	Msg("[GWater2]: Loading engine interface\n");
 	if (!Sys_LoadInterface(INTERFACE_ENGINE, VENGINE_CLIENT_INTERFACE_VERSION, NULL, (void**)&engine))
 		LUA->ThrowError("[GWater2 Internal Error]: C++ EngineClient failed to load!");
