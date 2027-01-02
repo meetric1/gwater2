@@ -2,32 +2,48 @@
 setlocal EnableExtensions DisableDelayedExpansion
 title GWater2 Installer
 
-rem This script can be started from any folder. It never relies on the current
-rem directory: all paths are absolute and temporary files are kept in %TEMP%
+rem ------------------------- SETTINGS -------------------------
 
-set "gw2_url=https://github.com/meetric1/gwater2/releases/download/v1.1/gwater2_1.1.zip"
-rem Lua, materials, models and sounds. Keep the same version as the binary module
-set "gw2_src=https://github.com/meetric1/gwater2/archive/refs/tags/v1.1.zip"
-set "gw2_wsid=3403736992"
-set "gmod_app=steamapps\common\GarrysMod"
-set "gmod_dir="
+rem For a new release change only the version
+set "gw2_version=1.1"
+set "gw2_repo=https://github.com/meetric1/gwater2"
+set "gw2_module_url=%gw2_repo%/releases/download/v%gw2_version%/gwater2_%gw2_version%.zip"
+set "gw2_source_url=%gw2_repo%/archive/refs/tags/v%gw2_version%.zip"
 
-set "powershell_version="
-for /f "tokens=*" %%a in ('powershell -NoProfile -command $PSVersionTable.PSVersion.Major 2^>nul') do set "powershell_version=%%a"
-if not defined powershell_version goto old_powershell
-if %powershell_version% lss 4 goto old_powershell
+rem Root folder in the source archive, and the folders which make the addon content
+set "gw2_source_dir=source\gwater2-%gw2_version%"
+set "gw2_folders=lua materials models resource sound data_static"
+set "gw2_workshop_id=3403736992"
 
+rem ------------------------- MAIN -------------------------
+
+rem Save this first: %~dp0 may change together with the current folder
+set "script_dir=%~dp0"
+set "work_dir=%TEMP%\gwater2_install_%RANDOM%%RANDOM%"
+set "error="
+set "failed="
+
+mkdir "%work_dir%"
+pushd "%work_dir%"
+call :main
+set "result=%errorlevel%"
+popd
+rmdir /s /q "%work_dir%"
+
+echo.
+if not "%result%"=="0" echo ERROR: %error%
+pause
+exit /b %result%
+
+:main
+set "error=GMod was not found. Please download the .zip and install gwater2 manually"
 call :find_gmod
-if not defined gmod_dir (
-  echo.
-  echo GMod installation path not found. Please get gwater2 manually by downloading the .zip
-  pause
-  exit /b 1
-)
+if not defined gmod_dir exit /b 1
 set "addon_dir=%gmod_dir%\garrysmod\addons\gwater2"
-set "workshop_dir=%gmod_dir%\..\..\workshop\content\4000\%gw2_wsid%"
+set "workshop_dir=%gmod_dir%\..\..\workshop\content\4000\%gw2_workshop_id%"
+call :check_content
 
-:prompt
+:menu
 echo.
 echo Detected Directory: "%gmod_dir%"
 echo Make sure to close GMod before running the installer.
@@ -37,99 +53,43 @@ echo 1) install
 echo 2) uninstall
 set "choice="
 set /p "choice=> "
-if not defined choice goto invalid
-set "choice=%choice:"=%"
 if "%choice%"=="1" goto install
 if "%choice%"=="2" goto uninstall
-:invalid
-cls
 echo Invalid option. Valid options are: 1, 2
-goto prompt
+goto menu
 
-:old_powershell
-echo This script requires Windows PowerShell 4.0+ (included in Windows 8.1 and later)
-pause
-exit /b 1
+rem ------------------------- INSTALL -------------------------
 
-
-rem ------------------------- INSTALL -------------------------=
 :install
-cls
-set "gw2_tmp=%TEMP%\gwater2_install_%RANDOM%%RANDOM%"
-mkdir "%gw2_tmp%"
-
-rem The addon content is needed only when it is not already provided by
-rem the workshop or by a source checkout. Two copies would conflict
-set "gw2_content=1"
-call :is_workshop
-if not errorlevel 1 set "gw2_content="
-call :is_source
-if not errorlevel 1 set "gw2_content="
-
 rem Download everything first, so a failure leaves the current install untouched
-echo Downloading gwater2 binary module...
-call :download "%gw2_url%" "module"
-if errorlevel 1 goto install_failed
-if defined gw2_content (
-  echo Downloading gwater2 addon content...
-  call :download "%gw2_src%" "source"
-  if errorlevel 1 goto install_failed
-)
+call :download module "%gw2_module_url%"
+if errorlevel 1 exit /b 1
+if defined need_content call :download source "%gw2_source_url%"
+if errorlevel 1 exit /b 1
 
-echo Installing...
-call :remove_addon
-xcopy "%gw2_tmp%\module" "%gmod_dir%" /e /i /y /q
-if errorlevel 1 (
-  set "gw2_err=Copying failed. Is GMod still running?"
-  goto install_failed
-)
-if not defined gw2_content goto install_done
+call :delete_addon
+if defined failed exit /b 1
 
-rem The archive has a single root folder named after the version
-set "src_dir="
-pushd "%gw2_tmp%\source"
-for /d %%D in (*) do set "src_dir=%gw2_tmp%\source\%%~D"
-popd
-for %%F in (lua materials models resource sound data_static) do (
-  xcopy "%src_dir%\%%F" "%addon_dir%\%%F" /e /i /y /q
-  if errorlevel 1 (
-    set "gw2_err=Copying the addon content failed"
-    goto install_failed
-  )
+call :copy module "%gmod_dir%"
+if errorlevel 1 exit /b 1
+if defined need_content for %%F in (%gw2_folders%) do (
+  call :copy "%gw2_source_dir%\%%F" "%addon_dir%\%%F"
+  if errorlevel 1 exit /b 1
 )
-if not exist "%addon_dir%\lua" (
-  set "gw2_err=Copying the addon content failed"
-  goto install_failed
-)
-
-:install_done
-rmdir /s /q "%gw2_tmp%"
 
 echo.
 echo Finished Install
-if defined gw2_content (
-  echo Addon content installed in "%addon_dir%"
+if defined need_content (
   echo If you subscribe to the workshop version later, run this installer again.
 ) else (
-  echo Addon content was not downloaded, because it is already installed.
+  echo Only the binary module was installed. The addon content is already present.
 )
-echo.
-pause
 exit /b 0
 
-:install_failed
-echo.
-echo %gw2_err%
-rmdir /s /q "%gw2_tmp%"
-pause
-exit /b 1
-
-
 rem ------------------------- UNINSTALL -------------------------
+
 :uninstall
-cls
-echo Uninstalling...
-call :remove_addon
+call :delete_addon
 for %%F in (
   "garrysmod\lua\bin\gmcl_gwater2_win32.dll"
   "garrysmod\lua\bin\gmcl_gwater2_win64.dll"
@@ -152,125 +112,120 @@ for %%F in (
   "NvFlexReleaseD3D_x86.dll"
   "nvToolsExt32_1.dll"
   "nvToolsExt64_1.dll"
-) do if exist "%gmod_dir%\%%~F" del "%gmod_dir%\%%~F"
+) do call :delete_file "%gmod_dir%\%%~F"
+if defined failed exit /b 1
 
 echo.
 echo Finished Uninstall
-pause
 exit /b 0
 
+rem ------------------------- FILES -------------------------
 
-rem ------------------------- FUNCTIONS -------------------------
-
-rem Download an archive and extract it in the temporary folder
-rem   %1 - archive URL, %2 - name of the extracted folder
-rem PowerShell reads the values from the environment, so no quoting is needed
+rem Download an archive and extract it in the work folder. PowerShell shows the progress
+rem   %1 - folder name, %2 - archive URL
 :download
-set "dl_url=%~1"
-set "dl_zip=%gw2_tmp%\%~2.zip"
-set "dl_dir=%gw2_tmp%\%~2"
-set "gw2_err=Download failed"
-powershell -NoProfile -command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest $env:dl_url -UseBasicParsing -OutFile $env:dl_zip"
-if errorlevel 1 exit /b 1
-if not exist "%dl_zip%" exit /b 1
-set "gw2_err=Decompressing failed"
-powershell -NoProfile -command "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($env:dl_zip, $env:dl_dir)"
+echo.
+echo Downloading %~1...
+set "error=Downloading or extracting %~1 failed"
+powershell -NoProfile -Command ^
+  "$ErrorActionPreference = 'Stop';" ^
+  "[Net.ServicePointManager]::SecurityProtocol = 'Tls12';" ^
+  "Invoke-WebRequest '%~2' -OutFile '%~1.zip' -UseBasicParsing;" ^
+  "Expand-Archive '%~1.zip' '%~1'"
 if errorlevel 1 exit /b 1
 exit /b 0
 
-rem Succeeds when the workshop version is downloaded (the folder has files)
-:is_workshop
-if not exist "%workshop_dir%\" exit /b 1
-set "workshop_file="
-pushd "%workshop_dir%"
-for %%A in (*) do set "workshop_file=%%~A"
-popd
-if defined workshop_file exit /b 0
-exit /b 1
+rem Copy a folder and show every copied file
+rem   %1 - source inside the work folder, %2 - target folder
+:copy
+echo.
+echo Installing in "%~2"
+set "error=Some files could not be copied. Is GMod still running?"
+xcopy "%~1" "%~2" /e /i /y
+if errorlevel 1 exit /b 1
+exit /b 0
 
-rem Succeeds when the addon folder is a source checkout
-rem This script may be running from there (addons\gwater2\binary)
-:is_source
-if exist "%addon_dir%\.git" exit /b 0
-if exist "%addon_dir%\binary\gwater2_install.bat" exit /b 0
-exit /b 1
+rem Delete a file and show its path
+rem   %1 - full path
+:delete_file
+if not exist "%~1" exit /b 0
+echo Deleting "%~1"
+del /q "%~1"
+if exist "%~1" call :delete_failed "%~1"
+exit /b 0
 
-rem Remove a packaged copy of the addon, but never a source checkout
-:remove_addon
-if not exist "%addon_dir%\" exit /b 0
-call :is_source
-if errorlevel 1 (
-  rmdir /s /q "%addon_dir%"
-) else (
+rem Delete a folder and show every file in it
+rem   %1 - full path
+:delete_folder
+if not exist "%~1" exit /b 0
+for /r "%~1" %%A in (*) do echo Deleting "%%A"
+rmdir /s /q "%~1"
+if exist "%~1" call :delete_failed "%~1"
+exit /b 0
+
+:delete_failed
+echo Could not delete "%~1"
+set "error=Some files could not be deleted. Is GMod still running?"
+set "failed=1"
+exit /b 0
+
+rem ------------------------- ADDON CONTENT -------------------------
+
+rem Define "is_checkout" when the addon folder is a source checkout, which must be
+rem kept. This script may be running from there (addons\gwater2\binary).
+rem Define "need_content" unless a checkout or the workshop already provides it
+:check_content
+set "is_checkout="
+if exist "%addon_dir%\.git" set "is_checkout=1"
+if exist "%addon_dir%\binary\gwater2_install.bat" set "is_checkout=1"
+set "need_content=1"
+if defined is_checkout set "need_content="
+if exist "%workshop_dir%\*.gma" set "need_content="
+exit /b 0
+
+:delete_addon
+echo.
+if defined is_checkout (
   echo Keeping the source files in "%addon_dir%"
+) else (
+  call :delete_folder "%addon_dir%"
 )
 exit /b 0
 
-rem Find the GMod folder and store it in gmod_dir
-:find_gmod
-echo Searching for GMod via script location...
-set "probe=%~dp0"
-:find_parent
-if "%probe:~-1%"=="\" set "probe=%probe:~0,-1%"
-rem Stop when the drive root is reached
-if "%probe:~2%"=="" goto find_registry
-if exist "%probe%\gmod.exe" (
-  echo [V] "%probe%"
-  set "gmod_dir=%probe%"
-  exit /b 0
-)
-for %%A in ("%probe%") do set "probe=%%~dpA"
-goto find_parent
+rem ------------------------- GMOD LOCATION -------------------------
 
-:find_registry
+rem Define "gmod_dir". The first match wins
+:find_gmod
+set "gmod_dir="
+echo Searching for GMod...
+
+rem The script folder and its parents, up from addons\gwater2\binary
+for %%P in (. .. ..\.. ..\..\.. ..\..\..\..) do for %%A in ("%script_dir%%%P") do call :try_gmod "%%~fA"
+
 rem libraryfolders.vdf is UTF-8, so switch the code page for non-latin paths
-set "code_page="
 for /f "tokens=2 delims=:." %%A in ('chcp') do set "code_page=%%A"
 chcp 65001 >nul
-
-echo Searching for GMod via Steam libraries...
-call :read_registry "HKCU\Software\Valve\Steam\ActiveProcess" "SteamClientDll"
-call :read_registry "HKCU\Software\Valve\Steam" "SteamPath"
-call :read_registry "HKLM\SOFTWARE\WOW6432Node\Valve\Steam" "InstallPath"
-call :read_registry "HKLM\SOFTWARE\Valve\Steam" "InstallPath"
-
-if defined code_page chcp %code_page% >nul
+for /f "tokens=2*" %%A in ('reg query "HKCU\Software\Valve\Steam\ActiveProcess" /v SteamClientDll 2^>nul') do call :try_steam "%%~dpB"
+for /f "tokens=2*" %%A in ('reg query "HKCU\Software\Valve\Steam" /v SteamPath 2^>nul') do call :try_steam "%%~fB\"
+for /f "tokens=2*" %%A in ('reg query "HKLM\SOFTWARE\WOW6432Node\Valve\Steam" /v InstallPath 2^>nul') do call :try_steam "%%~fB\"
+chcp %code_page% >nul
 exit /b 0
 
-rem Read the Steam folder from the registry and search its libraries
-rem   %1 - registry key, %2 - value name
-:read_registry
+rem Try every library of a Steam installation
+rem   %1 - Steam folder ending with a slash
+:try_steam
 if defined gmod_dir exit /b 0
-set "steam_dir="
-for /f "tokens=1,2*" %%A in ('reg query "%~1" /v "%~2" 2^>nul') do if /i "%%A"=="%~2" set "steam_dir=%%C"
-if not defined steam_dir exit /b 0
-set "steam_dir=%steam_dir:/=\%"
-rem SteamClientDll points to a file, so extract its folder
-if /i "%steam_dir:~-4%"==".dll" for %%A in ("%steam_dir%") do set "steam_dir=%%~dpA"
-if "%steam_dir:~-1%"=="\" set "steam_dir=%steam_dir:~0,-1%"
-echo Steam path: "%steam_dir%"
-call :check_library "%steam_dir%"
-call :read_libraries "%steam_dir%\config\libraryfolders.vdf"
-call :read_libraries "%steam_dir%\steamapps\libraryfolders.vdf"
+if not exist "%~1config\libraryfolders.vdf" exit /b 0
+for /f "usebackq tokens=1*" %%A in ("%~1config\libraryfolders.vdf") do if "%%~A"=="path" call :try_library "%%~B"
 exit /b 0
 
-rem Check every "path" entry of a libraryfolders.vdf file
-:read_libraries
-if defined gmod_dir exit /b 0
-if not exist "%~1" exit /b 0
-for /f "usebackq tokens=1*" %%A in ("%~1") do if /i "%%~A"=="path" call :check_library "%%~B"
-exit /b 0
-
-rem Use the library when it contains the GMod executable
-:check_library
-if defined gmod_dir exit /b 0
+rem   %1 - library folder with double slashes, as written in the .vdf
+:try_library
 set "library=%~1"
-set "library=%library:\\=\%"
-if "%library:~-1%"=="\" set "library=%library:~0,-1%"
-if exist "%library%\%gmod_app%\gmod.exe" (
-  echo [V] "%library%"
-  set "gmod_dir=%library%\%gmod_app%"
-) else (
-  echo [X] "%library%"
-)
+call :try_gmod "%library:\\=\%\steamapps\common\GarrysMod"
+exit /b 0
+
+:try_gmod
+if defined gmod_dir exit /b 0
+if exist "%~1\gmod.exe" set "gmod_dir=%~1"
 exit /b 0
